@@ -12,9 +12,11 @@ Arma el timeline de auditoría (quién / qué / cuándo / desde dónde) con dos 
 | Kafka | consume `appointments.events` y `audit.timeline` · produce `audit.timeline` · DLT `<tópico>.audit.DLT` |
 | Serializers | por tópico (`DelegatingByTopicSerializer`): JSON para `audit.timeline`, bytes originales para los DLT |
 
-El consumidor de `appointments.events` lee los headers del record (`CabecerasEvento`): el `traceId` va al log
-antes de deserializar, `eventType`, `eventVersion` y `source` se registran, y si `eventId` o `eventType` no
-coinciden con el payload el evento va al DLT. Sin headers (eventos antiguos) se usa el payload.
+Cada entrada se publica en `audit.timeline` con los mismos headers que `appointments.events` (`eventId`,
+`eventType`, `eventVersion`, `correlationId`, `traceId`, `source = ms-vidasalud-audit`, `contentType`). Los dos
+consumidores leen los headers del record (`CabecerasEvento`): el `traceId` va al log antes de deserializar,
+`eventType`, `eventVersion` y `source` se registran, y si `eventId` o `eventType` no coinciden con el payload el
+mensaje va al DLT. Sin headers (mensajes antiguos) se usa el payload.
 
 La publicación en `audit.timeline` es síncrona: si Kafka no confirma, el error handler reintenta y el offset
 de `appointments.events` no avanza, así ninguna entrada se pierde en silencio.
