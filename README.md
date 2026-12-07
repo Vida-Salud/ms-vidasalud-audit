@@ -22,3 +22,17 @@ La publicación en `audit.timeline` es síncrona: si Kafka no confirma, el error
 de `appointments.events` no avanza, así ninguna entrada se pierde en silencio.
 
 Variables: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `DB_*`, `KAFKA_BOOTSTRAP_SERVERS` (ver `.env.example`).
+
+## Retención y compactación
+
+| Tópico | Retención | `cleanup.policy` | Qué queda en Kafka |
+| --- | --- | --- | --- |
+| `appointments.events` (lo lee) | 7 días | `delete` | Todos los eventos de la última semana |
+| `audit.timeline` (lo escribe y lo lee) | 30 días | `compact,delete` | La última entrada de cada atención (clave `atencionId`), hasta 30 días |
+| `<tópico>.audit.DLT` | 14 días | `delete` | Los mensajes que fallaron, para revisarlos a mano |
+
+Kafka guarda los mensajes aunque ya se hayan leído y los borra al vencer la retención. La compactación de
+`audit.timeline` deja una sola entrada por atención, así que el tópico **no** es el historial: el historial completo
+está en Oracle (`AUD_EVENTO`, una fila por `eventId`). Si se pierde la tabla, un reset de offsets de
+`vidasalud-audit` a `EARLIEST` la reconstruye con los últimos 7 días de `appointments.events`. Detalle en
+`infra/docs/kafka-diseno.md`.

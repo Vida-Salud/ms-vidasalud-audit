@@ -7,9 +7,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
 /**
- * Headers que ms-vidasalud-appointments agrega a cada record de {@code appointments.events}
- * (contrato en {@code infra/docs/eventos-v1.md}). Cualquiera puede faltar: los eventos publicados antes de
- * que existieran no traen ninguno, y entonces vale lo que diga el payload.
+ * Headers de un record de Kafka: los que ms-vidasalud-appointments agrega en {@code appointments.events} y los que
+ * este servicio agrega en {@code audit.timeline} (contrato en {@code infra/docs/eventos-v1.md}). Cualquiera puede
+ * faltar: los mensajes publicados antes de que existieran no traen ninguno, y entonces vale lo que diga el payload.
  */
 public record CabecerasEvento(String eventId, String eventType, String eventVersion, String traceId, String source) {
 
