@@ -63,7 +63,48 @@ class EventosAtencionConsumerTest {
         verifyNoInteractions(publicador);
     }
 
-    private static ConsumerRecord<String, byte[]> registro(String json) {
-        return new ConsumerRecord<>("appointments.events", 0, 0L, "42", json.getBytes(StandardCharsets.UTF_8));
+    @Test
+    void conHeadersQueCoincidenSePublicaYElTraceIdDelHeaderVaAlMdc() {
+        String[] traceIdAlPublicar = new String[1];
+        org.mockito.Mockito.doAnswer(inv -> {
+            traceIdAlPublicar[0] = org.slf4j.MDC.get("traceId");
+            return null;
+        }).when(publicador).publicar(org.mockito.ArgumentMatchers.any());
+
+        consumer.recibir(registro(EVENTO_VALIDO,
+                "eventId", "e-4", "eventType", "APPOINTMENT_STATUS_CHANGED", "traceId", "trace-header"));
+
+        verify(publicador).publicar(org.mockito.ArgumentMatchers.any());
+        assertThat(traceIdAlPublicar[0]).isEqualTo("trace-header");
+        assertThat(org.slf4j.MDC.get("traceId")).isNull();
+    }
+
+    @Test
+    void headerEventIdDistintoDelPayloadEsInvalido() {
+        assertThatThrownBy(() -> consumer.recibir(registro(EVENTO_VALIDO, "eventId", "otro-id")))
+                .isInstanceOf(EventoInvalidoException.class)
+                .hasMessageContaining("header eventId");
+        verifyNoInteractions(publicador);
+    }
+
+    @Test
+    void headerEventTypeDistintoDelPayloadEsInvalido() {
+        assertThatThrownBy(() -> consumer.recibir(registro(EVENTO_VALIDO, "eventType", "APPOINTMENT_CREATED")))
+                .isInstanceOf(EventoInvalidoException.class)
+                .hasMessageContaining("header eventType");
+        verifyNoInteractions(publicador);
+    }
+
+    private static final String EVENTO_VALIDO = """
+            {"version":1,"eventId":"e-4","type":"APPOINTMENT_STATUS_CHANGED","timestamp":"2026-11-16T13:00:00Z",
+             "traceId":"trace-payload","payload":{"atencionId":42,"estado":"CONFIRMADA"}}
+            """;
+
+    private static ConsumerRecord<String, byte[]> registro(String json, String... headers) {
+        var registro = new ConsumerRecord<>("appointments.events", 0, 0L, "42", json.getBytes(StandardCharsets.UTF_8));
+        for (int i = 0; i < headers.length; i += 2) {
+            registro.headers().add(headers[i], headers[i + 1].getBytes(StandardCharsets.UTF_8));
+        }
+        return registro;
     }
 }
